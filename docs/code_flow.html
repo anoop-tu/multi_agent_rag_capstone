@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Hospital Triage — Code Flow Reference</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0f1117; --surface:#1a1d27; --surface2:#22263a; --border:#2e3247;
+      --text:#e2e4f0; --muted:#8b90a8; --accent:#7c6cff; --accent2:#4fc3f7;
+      --green:#4caf93; --orange:#f5a623; --red:#e05c5c; --yellow:#f5d76e;
+      --p1:#e05c5c; --p2:#f5a623; --p3:#f5d76e; --p4:#4caf93;
+      --groq:#00c9a7; --chroma:#a78bfa; --hf:#fb923c;
+      --mono:"Fira Code","Cascadia Code","Consolas",monospace;
+      --sans:"Inter","Segoe UI",system-ui,sans-serif;
+      --r:10px; --rs:6px;
+    }
+    html { scroll-behavior:smooth; }
+    body { font-family:var(--sans); background:var(--bg); color:var(--text); line-height:1.7; font-size:15px; }
+    ::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-track{background:var(--bg)}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px} ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+    .wrap { max-width:1100px; margin:0 auto; padding:40px 24px 80px; }
+
+    /* Hero */
+    .hero { background:linear-gradient(135deg,#1a1d27 0%,#1e1640 50%,#1a1d27 100%);
+      border:1px solid var(--border); border-radius:var(--r); padding:48px 40px 40px;
+      margin-bottom:40px; position:relative; overflow:hidden; }
+    .hero::before { content:''; position:absolute; inset:0;
+      background:radial-gradient(ellipse at top left,rgba(124,108,255,.12),transparent 60%),
+                  radial-gradient(ellipse at bottom right,rgba(79,195,247,.08),transparent 60%);
+      pointer-events:none; }
+    .tag { display:inline-block; background:rgba(124,108,255,.15); color:var(--accent);
+      border:1px solid rgba(124,108,255,.3); border-radius:20px; padding:4px 14px;
+      font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; margin-bottom:16px; }
+    .hero h1 { font-size:2.2rem; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin-bottom:12px; }
+    .hero h1 span { color:var(--accent); }
+    .hero p { color:var(--muted); max-width:640px; }
+    .meta { display:flex; gap:16px; margin-top:24px; flex-wrap:wrap; }
+    .mbadge { display:flex; align-items:center; gap:8px; background:var(--surface2);
+      border:1px solid var(--border); border-radius:6px; padding:6px 12px; font-size:13px; color:var(--muted); }
+    .dot { width:8px; height:8px; border-radius:50%; }
+
+    /* TOC */
+    .toc { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent);
+      border-radius:var(--r); padding:24px 28px; margin-bottom:40px; }
+    .toc h3 { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+      color:var(--muted); margin-bottom:14px; }
+    .toc ol { list-style:none; counter-reset:toc; display:flex; flex-direction:column; gap:6px; }
+    .toc li { counter-increment:toc; }
+    .toc li::before { content:counter(toc,decimal-leading-zero); color:var(--accent);
+      font-family:var(--mono); font-size:12px; font-weight:700; margin-right:10px; }
+    .toc a { color:var(--text); text-decoration:none; font-size:14px; }
+    .toc a:hover { color:var(--accent); }
+
+    /* Section */
+    .sec { margin-bottom:48px; }
+    .sec-hdr { display:flex; align-items:center; gap:14px; margin-bottom:24px;
+      padding-bottom:14px; border-bottom:1px solid var(--border); }
+    .sec-num { background:var(--accent); color:#fff; font-family:var(--mono);
+      font-size:12px; font-weight:700; width:28px; height:28px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .sec h2 { font-size:1.2rem; font-weight:700; }
+    .fref { font-family:var(--mono); font-size:.82rem; color:var(--accent2);
+      background:rgba(79,195,247,.1); border:1px solid rgba(79,195,247,.2);
+      border-radius:4px; padding:2px 8px; margin-left:10px; vertical-align:middle; }
+
+    /* Cards */
+    .card { background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--r); padding:20px 24px; margin-bottom:16px; }
+    .card-t { font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+      color:var(--muted); margin-bottom:12px; }
+
+    /* Code */
+    pre { background:#0a0c14; border:1px solid var(--border); border-radius:var(--rs);
+      padding:18px 20px; overflow-x:auto; font-family:var(--mono); font-size:13px;
+      line-height:1.8; margin:12px 0; tab-size:2; }
+    code { font-family:var(--mono); }
+    p code, li code { background:rgba(124,108,255,.12); color:var(--accent2);
+      padding:1px 6px; border-radius:4px; font-size:13px; }
+    .kw{color:#c792ea} .fn{color:#82aaff} .cl{color:#ffcb6b} .st{color:#c3e88d}
+    .cm{color:#546e7a;font-style:italic} .num{color:#f78c6c} .op{color:#89ddff}
+    .file{color:var(--accent2);font-weight:600} .arg{color:#f5d76e}
+    .ret{color:var(--green)} .api{color:var(--groq);font-weight:700}
+    .db{color:var(--chroma);font-weight:700} .hi{color:var(--yellow);font-weight:600}
+
+    /* Flow diagram */
+    .flow { display:flex; flex-direction:column; padding:8px 0; }
+    .fi { display:flex; align-items:stretch; }
+    .fc { display:flex; flex-direction:column; align-items:center; width:40px; flex-shrink:0; }
+    .fdot { width:14px; height:14px; border-radius:50%; border:2px solid; flex-shrink:0; margin-top:18px; }
+    .fline { width:2px; flex:1; min-height:20px; margin-top:2px; }
+    .fb { flex:1; padding:12px 16px 20px 4px; }
+    .fl { font-size:13px; font-weight:700; margin-bottom:4px; }
+    .fs { font-size:13px; color:var(--muted); }
+    .ff { font-family:var(--mono); font-size:12px; color:var(--accent2);
+      background:rgba(79,195,247,.08); border:1px solid rgba(79,195,247,.15);
+      border-radius:4px; padding:1px 7px; display:inline-block; margin-bottom:6px; }
+    .c-intake  {border-color:#82aaff;background:rgba(130,170,255,.07)}
+    .c-vitals  {border-color:#f5a623;background:rgba(245,166,35,.07)}
+    .c-history {border-color:#c792ea;background:rgba(199,146,234,.07)}
+    .c-rag     {border-color:var(--chroma);background:rgba(167,139,250,.07)}
+    .c-triage  {border-color:var(--red);background:rgba(224,92,92,.07)}
+    .c-human   {border-color:var(--yellow);background:rgba(245,215,110,.07)}
+    .c-final   {border-color:var(--green);background:rgba(76,175,147,.07)}
+    .c-route   {border-color:var(--muted);background:rgba(139,144,168,.05)}
+    .d-intake{border-color:#82aaff} .d-vitals{border-color:#f5a623}
+    .d-history{border-color:#c792ea} .d-rag{border-color:var(--chroma)}
+    .d-triage{border-color:var(--red)} .d-human{border-color:var(--yellow)}
+    .d-final{border-color:var(--green)} .d-route{border-color:var(--muted)}
+    .l-intake{background:#82aaff;opacity:.3} .l-vitals{background:#f5a623;opacity:.3}
+    .l-history{background:#c792ea;opacity:.3} .l-rag{background:var(--chroma);opacity:.3}
+    .l-triage{background:var(--red);opacity:.3} .l-human{background:var(--yellow);opacity:.3}
+    .l-final{background:var(--green);opacity:.3} .l-route{background:var(--muted);opacity:.3}
+
+    /* Table */
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th{background:var(--surface2);color:var(--muted);font-size:11px;font-weight:700;
+      letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;text-align:left;
+      border-bottom:1px solid var(--border)}
+    td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+    tr:last-child td{border-bottom:none} tr:hover td{background:rgba(255,255,255,.02)}
+    .badge{display:inline-flex;align-items:center;border-radius:4px;padding:2px 8px;
+      font-size:12px;font-weight:700;font-family:var(--mono)}
+    .bg{background:rgba(0,201,167,.12);color:var(--groq);border:1px solid rgba(0,201,167,.25)}
+    .bc{background:rgba(167,139,250,.12);color:var(--chroma);border:1px solid rgba(167,139,250,.25)}
+    .bs{background:rgba(79,195,247,.12);color:var(--accent2);border:1px solid rgba(79,195,247,.25)}
+    .bp1{background:rgba(224,92,92,.15);color:var(--p1);border:1px solid rgba(224,92,92,.3)}
+    .bp2{background:rgba(245,166,35,.15);color:var(--p2);border:1px solid rgba(245,166,35,.3)}
+    .bp3{background:rgba(245,215,110,.15);color:var(--p3);border:1px solid rgba(245,215,110,.3)}
+    .bp4{background:rgba(76,175,147,.15);color:var(--p4);border:1px solid rgba(76,175,147,.3)}
+
+    /* Callout */
+    .call{display:flex;gap:14px;align-items:flex-start;border-radius:var(--rs);
+      padding:14px 18px;margin:16px 0;font-size:14px}
+    .ci{font-size:18px;flex-shrink:0;margin-top:1px}
+    .info{background:rgba(79,195,247,.08);border:1px solid rgba(79,195,247,.2);color:var(--accent2)}
+    .warn{background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.2);color:var(--orange)}
+    .tip{background:rgba(76,175,147,.08);border:1px solid rgba(76,175,147,.2);color:var(--green)}
+    hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+    footer{text-align:center;color:var(--muted);font-size:13px;padding-top:40px;border-top:1px solid var(--border)}
+    @media(max-width:600px){.hero{padding:28px 20px}.hero h1{font-size:1.6rem}pre{font-size:12px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HERO -->
+<header class="hero">
+  <div class="tag">Code Flow Reference</div>
+  <h1>🏥 AI Hospital Triage<br><span>Execution Flow</span></h1>
+  <p>Step-by-step walkthrough of every file, function, and external call that runs when you issue <code>uv run triage run</code> — from shell prompt to final triage result. Open alongside your code editor for side-by-side study.</p>
+  <div class="meta">
+    <div class="mbadge"><div class="dot" style="background:var(--groq)"></div>5 Groq LLM Calls</div>
+    <div class="mbadge"><div class="dot" style="background:var(--chroma)"></div>1 ChromaDB Read (history)</div>
+    <div class="mbadge"><div class="dot" style="background:var(--chroma)"></div>1 ChromaDB Search (RAG)</div>
+    <div class="mbadge"><div class="dot" style="background:var(--chroma)"></div>1 ChromaDB Write (LTM)</div>
+    <div class="mbadge"><div class="dot" style="background:var(--hf)"></div>HuggingFace Embeddings (local cache)</div>
+  </div>
+</header>
+
+<!-- TOC -->
+<nav class="toc">
+  <h3>Contents</h3>
+  <ol>
+    <li><a href="#cmd">The Command</a></li>
+    <li><a href="#entry">Phase 1 — Entry Point</a></li>
+    <li><a href="#graph">Phase 2 — Graph Setup</a></li>
+    <li><a href="#pipeline">Phase 3 — Agent Pipeline (7 Nodes)</a></li>
+    <li><a href="#routing">Phase 4 — Routing Decision</a></li>
+    <li><a href="#hitl">Phase 4b — Human Review (P1/P2)</a></li>
+    <li><a href="#finalize">Phase 4a — Finalize + LTM Write</a></li>
+    <li><a href="#output">Phase 5 — Terminal Output</a></li>
+    <li><a href="#summary">Full Call Order Summary Table</a></li>
+    <li><a href="#stateflow">State: What Each Agent Reads &amp; Writes</a></li>
+  </ol>
+</nav>
+
+<!-- 0. COMMAND -->
+<section class="sec" id="cmd">
+  <div class="sec-hdr"><div class="sec-num">0</div><h2>The Command You Type</h2></div>
+  <pre><span class="st">uv run triage run</span> \
+  <span class="arg">--patient-id</span>    <span class="st">"MY-001"</span> \
+  <span class="arg">--symptoms</span>      <span class="st">"55yo male, sudden severe chest pain, sweating, jaw pain"</span> \
+  <span class="arg">--history-file</span>  <span class="st">test_history.json</span> \
+  <span class="arg">--labs-file</span>     <span class="st">test_labs.json</span> \
+  <span class="arg">--verbose</span></pre>
+  <div class="call info"><span class="ci">ℹ️</span>
+    <div><strong>uv run</strong> activates <code>.venv</code> and executes the registered script.
+    <strong>triage</strong> is the script name from <code>pyproject.toml</code> (<code>[project.scripts]</code>).
+    <strong>run</strong> is the Typer subcommand. Everything after that are CLI options passed to the <code>run()</code> function.</div>
+  </div>
+</section>
+
+<!-- 1. ENTRY POINT -->
+<section class="sec" id="entry">
+  <div class="sec-hdr"><div class="sec-num">1</div><h2>Phase 1 — Entry Point <span class="fref">pyproject.toml → main.py</span></h2></div>
+  <div class="card">
+    <div class="card-t">pyproject.toml — script registration</div>
+    <pre><span class="op">[project.scripts]</span>
+<span class="hi">triage</span> = <span class="st">"hospital_triage.main:app"</span>
+<span class="cm"># Python resolves "triage" → loads main.py → hands control to Typer app object</span></pre>
+  </div>
+  <div class="card">
+    <div class="card-t">src/hospital_triage/ssl_patch.py — imported automatically at module load</div>
+    <pre><span class="cm"># Imported as side-effect when main.py loads</span>
+<span class="kw">import</span> <span class="file">truststore</span>
+truststore.<span class="fn">inject_into_ssl</span>()      <span class="cm"># injects OS cert store → handles corporate proxy SSL</span>
+os.environ.<span class="fn">setdefault</span>(<span class="st">"HF_HUB_OFFLINE"</span>, <span class="st">"1"</span>)       <span class="cm"># use cached HF model</span>
+os.environ.<span class="fn">setdefault</span>(<span class="st">"TRANSFORMERS_OFFLINE"</span>, <span class="st">"1"</span>)   <span class="cm"># skip network checks</span></pre>
+  </div>
+  <div class="card">
+    <div class="card-t">src/hospital_triage/main.py — Typer app + run() function</div>
+    <pre>app = <span class="cl">typer.Typer</span>(<span class="arg">help</span>=<span class="st">"AI Hospital Triage System"</span>)
+
+<span class="op">@app.command()</span>                     <span class="cm"># ← matched because subcommand is "run"</span>
+<span class="kw">def</span> <span class="fn">run</span>(<span class="arg">patient_id</span>, <span class="arg">symptoms_text</span>, <span class="arg">history_file</span>, <span class="arg">labs_file</span>, <span class="arg">verbose</span>):
+    <span class="cm"># Load JSON input files</span>
+    patient_history = <span class="fn">json.load</span>(<span class="fn">open</span>(<span class="arg">history_file</span>))   <span class="cm"># test_history.json</span>
+    lab_values      = <span class="fn">json.load</span>(<span class="fn">open</span>(<span class="arg">labs_file</span>))        <span class="cm"># test_labs.json</span>
+
+    <span class="cm"># Hand off to the main pipeline function</span>
+    final_state = <span class="fn">run_triage</span>(<span class="arg">patient_id</span>, <span class="arg">symptoms_text</span>,
+                              <span class="arg">patient_history</span>, <span class="arg">lab_values</span>, <span class="arg">verbose</span>)
+    <span class="fn">_print_triage_result</span>(final_state)   <span class="cm"># Rich terminal output</span></pre>
+  </div>
+</section>
+
+<!-- 2. GRAPH SETUP -->
+<section class="sec" id="graph">
+  <div class="sec-hdr"><div class="sec-num">2</div><h2>Phase 2 — Graph Setup <span class="fref">main.py → graph/workflow.py</span></h2></div>
+  <div class="card">
+    <div class="card-t">main.py::run_triage()</div>
+    <pre><span class="kw">def</span> <span class="fn">run_triage</span>(<span class="arg">patient_id</span>, <span class="arg">symptoms</span>, <span class="arg">patient_history</span>, <span class="arg">lab_values</span>, <span class="arg">verbose</span>):
+
+    graph  = <span class="fn">get_triage_graph</span>()                      <span class="cm"># graph/workflow.py ↓</span>
+    config = {<span class="st">"configurable"</span>: {<span class="st">"thread_id"</span>: <span class="arg">patient_id</span>}}  <span class="cm"># ties checkpointed state to patient</span>
+
+    initial_state = {
+        <span class="st">"patient_id"</span>:      <span class="st">"MY-001"</span>,
+        <span class="st">"symptoms"</span>:        <span class="st">"55yo male, sudden severe chest pain..."</span>,
+        <span class="st">"patient_history"</span>: { <span class="cm">/* from JSON */</span> },
+        <span class="st">"lab_values"</span>:      { <span class="cm">/* from JSON */</span> },
+        <span class="st">"messages"</span>:        [],
+        <span class="st">"processing_step"</span>: <span class="st">"started"</span>,
+    }
+
+    <span class="cm"># Stream graph execution — each node yields an updated state chunk</span>
+    <span class="kw">for</span> chunk <span class="kw">in</span> graph.<span class="fn">stream</span>(<span class="arg">initial_state</span>, <span class="arg">config</span>, <span class="arg">stream_mode</span>=<span class="st">"values"</span>):
+        final = chunk   <span class="cm"># keep last chunk as final result</span>
+
+    <span class="cm"># After stream exits, check if graph is paused for human review</span>
+    graph_state   = graph.<span class="fn">get_state</span>(<span class="arg">config</span>)
+    needs_interrupt = <span class="fn">any</span>(task.interrupts <span class="kw">for</span> task <span class="kw">in</span> graph_state.tasks)
+    <span class="kw">if</span> needs_interrupt:
+        final = <span class="fn">_handle_human_review</span>(<span class="arg">graph</span>, <span class="arg">config</span>, <span class="arg">final</span>)  <span class="cm"># see Phase 4b</span>
+    <span class="ret">return</span> final</pre>
+  </div>
+  <div class="card">
+    <div class="card-t">graph/workflow.py::build_triage_graph()</div>
+    <pre><span class="kw">def</span> <span class="fn">build_triage_graph</span>():
+    workflow = <span class="cl">StateGraph</span>(<span class="cl">TriageState</span>)  <span class="cm"># state.py: TriageState TypedDict is the schema</span>
+
+    <span class="cm"># ── Register 7 nodes ──────────────────────────────────────</span>
+    workflow.<span class="fn">add_node</span>(<span class="st">"intake"</span>,           <span class="fn">intake_node</span>)
+    workflow.<span class="fn">add_node</span>(<span class="st">"vitals_analysis"</span>,  <span class="fn">vitals_node</span>)
+    workflow.<span class="fn">add_node</span>(<span class="st">"history_analysis"</span>, <span class="fn">history_node</span>)
+    workflow.<span class="fn">add_node</span>(<span class="st">"rag_retrieval"</span>,    <span class="fn">rag_retrieval_node</span>)
+    workflow.<span class="fn">add_node</span>(<span class="st">"triage_decision"</span>,  <span class="fn">triage_decision_node</span>)
+    workflow.<span class="fn">add_node</span>(<span class="st">"human_review"</span>,     <span class="fn">human_review_node</span>)
+    workflow.<span class="fn">add_node</span>(<span class="st">"finalize"</span>,         <span class="fn">finalize_node</span>)
+
+    <span class="cm"># ── Linear pipeline ───────────────────────────────────────</span>
+    workflow.<span class="fn">add_edge</span>(<span class="cl">START</span>, <span class="st">"intake"</span>)
+    workflow.<span class="fn">add_edge</span>(<span class="st">"intake"</span>,           <span class="st">"vitals_analysis"</span>)
+    workflow.<span class="fn">add_edge</span>(<span class="st">"vitals_analysis"</span>,  <span class="st">"history_analysis"</span>)
+    workflow.<span class="fn">add_edge</span>(<span class="st">"history_analysis"</span>, <span class="st">"rag_retrieval"</span>)
+    workflow.<span class="fn">add_edge</span>(<span class="st">"rag_retrieval"</span>,    <span class="st">"triage_decision"</span>)
+
+    <span class="cm"># ── Conditional branch after triage decision ──────────────</span>
+    workflow.<span class="fn">add_conditional_edges</span>(<span class="st">"triage_decision"</span>, <span class="fn">route_after_triage</span>,
+        {<span class="st">"human_review"</span>: <span class="st">"human_review"</span>, <span class="st">"finalize"</span>: <span class="st">"finalize"</span>})
+
+    workflow.<span class="fn">add_edge</span>(<span class="st">"human_review"</span>, <span class="st">"finalize"</span>)
+    workflow.<span class="fn">add_edge</span>(<span class="st">"finalize"</span>, <span class="cl">END</span>)
+
+    <span class="ret">return</span> workflow.<span class="fn">compile</span>(<span class="arg">checkpointer</span>=<span class="cl">MemorySaver</span>())
+    <span class="cm"># MemorySaver is what makes pause + resume possible for human-in-the-loop</span></pre>
+  </div>
+</section>
+
+<!-- 3. PIPELINE -->
+<section class="sec" id="pipeline">
+  <div class="sec-hdr"><div class="sec-num">3</div><h2>Phase 3 — Agent Pipeline (7 Nodes)</h2></div>
+
+  <!-- Visual flow -->
+  <div class="card" style="margin-bottom:28px">
+    <div class="card-t">Visual execution order</div>
+    <div class="flow">
+      <div class="fi"><div class="fc"><div class="fdot d-intake"></div><div class="fline l-intake"></div></div>
+        <div class="fb"><div class="ff">agents/intake.py</div>
+          <div class="fl" style="color:#82aaff">① intake_node()</div>
+          <div class="fs">Normalizes all patient data → structured clinical summary &nbsp;|&nbsp; Initializes Short-Term Memory (STM)</div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-vitals"></div><div class="fline l-vitals"></div></div>
+        <div class="fb"><div class="ff">agents/vitals.py</div>
+          <div class="fl" style="color:#f5a623">② vitals_node()</div>
+          <div class="fs">Checks every vital against critical/concerning thresholds → vital_flags added to STM</div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-history"></div><div class="fline l-history"></div></div>
+        <div class="fb"><div class="ff">agents/history.py</div>
+          <div class="fl" style="color:#c792ea">③ history_node()</div>
+          <div class="fs">Analyzes medical history + <strong>queries ChromaDB LTM</strong> for past visits → history_flags in STM</div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-rag"></div><div class="fline l-rag"></div></div>
+        <div class="fb"><div class="ff">agents/rag_retrieval.py</div>
+          <div class="fl" style="color:var(--chroma)">④ rag_retrieval_node()</div>
+          <div class="fs"><strong>Semantic search</strong> over 93 medical knowledge chunks in ChromaDB → synthesized protocol context</div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-triage"></div><div class="fline l-triage"></div></div>
+        <div class="fb"><div class="ff">agents/triage.py</div>
+          <div class="fl" style="color:var(--red)">⑤ triage_decision_node()</div>
+          <div class="fs">Synthesizes ALL prior outputs → <strong>structured P1–P4 decision</strong> with confidence score, reasoning, risk factors</div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-route"></div><div class="fline l-route"></div></div>
+        <div class="fb"><div class="ff">graph/workflow.py</div>
+          <div class="fl" style="color:var(--muted)">⑥ route_after_triage() — conditional edge</div>
+          <div class="fs">P1/P2 or confidence &lt; 0.70 → <strong style="color:var(--yellow)">human_review</strong> &nbsp;|&nbsp; P3/P4 high-confidence → <strong style="color:var(--green)">finalize</strong></div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-human"></div><div class="fline l-human"></div></div>
+        <div class="fb"><div class="ff">agents/human_review.py</div>
+          <div class="fl" style="color:var(--yellow)">⑦ human_review_node() — P1/P2 only</div>
+          <div class="fs"><code>interrupt()</code> pauses graph → clinician reviews in terminal → resumes via <code>Command(resume=...)</code></div></div></div>
+      <div class="fi"><div class="fc"><div class="fdot d-final"></div></div>
+        <div class="fb"><div class="ff">graph/workflow.py</div>
+          <div class="fl" style="color:var(--green)">⑧ finalize_node()</div>
+          <div class="fs">Writes completed visit to <strong>ChromaDB LTM</strong> (patient_history collection) → END</div></div></div>
+    </div>
+  </div>
+
+  <!-- Node 1 -->
+  <div class="card c-intake">
+    <div class="card-t" style="color:#82aaff">① agents/intake.py — intake_node(state)</div>
+    <pre><span class="fn">intake_node</span>(<span class="arg">state</span>):
+  <span class="cm"># 1. Create LLM (primary model, slight creativity allowed)</span>
+  llm = <span class="cl">ChatGroq</span>(<span class="arg">model</span>=<span class="st">"llama-3.3-70b-versatile"</span>, <span class="arg">temperature</span>=<span class="num">0.1</span>)
+
+  <span class="cm"># 2. Build clinical intake prompt</span>
+  messages = [
+      <span class="cl">SystemMessage</span>(<span class="st">"You are a clinical intake nurse AI..."</span>),
+      <span class="cl">HumanMessage</span>(symptoms + patient_history_json + lab_values_json)
+  ]
+  <span class="cm"># 3. ── GROQ API CALL #1 ──────────────────────────────────</span>
+  response = <span class="api">llm.invoke(messages)</span>
+  intake_summary = response.content  <span class="cm"># structured clinical text</span>
+
+  <span class="cm"># 4. Initialize Short-Term Memory for this session</span>
+  stm = <span class="fn">init_stm</span>(<span class="arg">patient_id</span>)      <span class="cm"># memory/stm.py</span>
+  <span class="cm"># ShortTermMemory {
+  #   session_id:    "MY-001_20260608_abc12345"
+  #   intake_notes:  []   vital_flags:    []
+  #   history_flags: []   rag_contexts:   []
+  #   analysis_chain:[]   agent_outputs:  {}  }</span>
+  stm = <span class="fn">stm_add_note</span>(stm, <span class="st">"Patient presented with: ..."</span>)
+  stm = <span class="fn">stm_add_analysis_step</span>(stm, <span class="st">"Intake: patient data normalized"</span>)
+  stm = <span class="fn">stm_record_agent_output</span>(stm, <span class="st">"intake"</span>, intake_summary)
+
+  <span class="ret">return</span> { <span class="st">"intake_summary"</span>: intake_summary, <span class="st">"stm"</span>: stm,
+           <span class="st">"processing_step"</span>: <span class="st">"intake_complete"</span> }</pre>
+  </div>
+
+  <!-- Node 2 -->
+  <div class="card c-vitals">
+    <div class="card-t" style="color:#f5a623">② agents/vitals.py — vitals_node(state)</div>
+    <pre><span class="fn">vitals_node</span>(<span class="arg">state</span>):
+  llm = <span class="cl">ChatGroq</span>(<span class="arg">model</span>=<span class="st">"llama-3.3-70b-versatile"</span>, <span class="arg">temperature</span>=<span class="num">0.0</span>)
+  <span class="cm"># temperature=0.0 → deterministic, threshold-based (no creativity needed)</span>
+
+  <span class="cm"># Reads: lab_values + intake_summary (context)
+  # ── GROQ API CALL #2 ─────────────────────────────────────</span>
+  response = <span class="api">llm.invoke([SystemMessage, HumanMessage(lab_values)])</span>
+  <span class="cm"># Response structured as:
+  #   ## Critical Findings   (HR &lt;40 or &gt;150, SBP &lt;80, SpO2 &lt;88, etc.)
+  #   ## Concerning Values   (HR 120-149, SBP 80-90, SpO2 88-92, etc.)
+  #   ## Normal Values
+  #   ## Clinical Pattern Assessment
+  #   ## Vital Signs Summary</span>
+
+  flags = <span class="fn">_extract_vital_flags</span>(vitals_analysis)
+  <span class="cm"># scans text for lines containing "CRITICAL" or "[ALERT]"</span>
+  <span class="kw">for</span> flag <span class="kw">in</span> flags:
+      stm = <span class="fn">stm_add_vital_flag</span>(stm, flag)  <span class="cm"># memory/stm.py</span>
+
+  <span class="ret">return</span> { <span class="st">"vitals_analysis"</span>: vitals_analysis, <span class="st">"stm"</span>: stm,
+           <span class="st">"processing_step"</span>: <span class="st">"vitals_complete"</span> }</pre>
+  </div>
+
+  <!-- Node 3 -->
+  <div class="card c-history">
+    <div class="card-t" style="color:#c792ea">③ agents/history.py — history_node(state)</div>
+    <pre><span class="fn">history_node</span>(<span class="arg">state</span>):
+  <span class="cm"># ── LTM READ: ChromaDB "patient_history" collection ──────</span>
+  past_visits = <span class="db">retrieve_patient_history</span>(<span class="arg">patient_id</span>, <span class="arg">query</span>, <span class="arg">top_k</span>=<span class="num">3</span>)
+  <span class="cm"># memory/ltm.py:
+  #   chromadb.PersistentClient("./chroma_db")
+  #   HuggingFaceEmbeddings loaded from LOCAL CACHE  ← no network call
+  #   embeddings.embed_query(symptoms + conditions)  → 384-dim vector
+  #   collection.query(query_embeddings,
+  #                    where={"patient_id": "MY-001"})  ← filter by patient
+  #   → [] on first visit  |  list of past visit text on repeat visits</span>
+
+  <span class="cm"># ── GROQ API CALL #3 ─────────────────────────────────────</span>
+  response = <span class="api">llm.invoke([SystemMessage, HumanMessage(</span>
+      history_json + intake_summary + past_visits_text
+  <span class="api">)])</span>
+  <span class="cm"># Returns:
+  #   ## Relevant Conditions       ## Medication Considerations
+  #   ## Allergy Alerts            ## Risk Modifiers
+  #   ## Past Visit Summary        ## History Impact on Triage</span>
+
+  <span class="cm"># Lines tagged [RISK ESCALATOR] or [TREATMENT FLAG] → STM history_flags</span>
+  <span class="kw">for</span> flag <span class="kw">in</span> flags:
+      stm = <span class="fn">stm_add_history_flag</span>(stm, flag)
+
+  <span class="ret">return</span> { <span class="st">"history_analysis"</span>: history_analysis, <span class="st">"stm"</span>: stm,
+           <span class="st">"processing_step"</span>: <span class="st">"history_complete"</span> }</pre>
+  </div>
+
+  <!-- Node 4 -->
+  <div class="card c-rag">
+    <div class="card-t" style="color:var(--chroma)">④ agents/rag_retrieval.py — rag_retrieval_node(state)</div>
+    <pre><span class="fn">rag_retrieval_node</span>(<span class="arg">state</span>):
+  llm = <span class="cl">ChatGroq</span>(<span class="arg">model</span>=<span class="st">"llama-3.1-8b-instant"</span>, <span class="arg">temperature</span>=<span class="num">0.1</span>)
+  <span class="cm"># Fast model — RAG synthesis doesn't need the large model</span>
+
+  <span class="cm"># Build rich semantic search query</span>
+  query = symptoms[:<span class="num">300</span>] + vital_flags[:<span class="num">3</span>] + history_flags[:<span class="num">3</span>]
+  <span class="cm"># Auto-enriched: "tachycardia" if HR>120
+  #                "hypotension shock" if SBP<90
+  #                "low oxygen saturation hypoxia" if SpO2<92</span>
+
+  <span class="cm"># ── CHROMADB SEMANTIC SEARCH (93 chunks) ─────────────────</span>
+  snippets = <span class="db">retrieve_medical_context</span>(query, <span class="arg">top_k</span>=<span class="num">5</span>)
+  <span class="cm"># rag/retriever.py:
+  #   get_medical_collection()          → rag/knowledge_base.py
+  #   embeddings.embed_query(query)     → 384-dim query vector
+  #   collection.query(query_embeddings, n_results=5)  ← cosine similarity
+  #   Returns top 5 chunks with headers:
+  #     [Source: esi_protocols.md | Relevance: 0.87]
+  #     [Source: vital_signs_reference.md | Relevance: 0.82]
+  #     ...</span>
+  raw_context = <span class="fn">format_context</span>(snippets)
+
+  <span class="cm"># ── GROQ API CALL #4 ─────────────────────────────────────</span>
+  response = <span class="api">llm.invoke([SystemMessage, HumanMessage(</span>
+      symptoms + vitals_summary + history_summary + raw_context
+  <span class="api">)])</span>
+  <span class="cm"># Returns: 200-300 word patient-specific synthesis of retrieved protocols</span>
+
+  stm = <span class="fn">stm_add_rag_context</span>(stm, synthesized_context[:<span class="num">500</span>])
+  <span class="ret">return</span> { <span class="st">"rag_context"</span>: synthesized_context, <span class="st">"stm"</span>: stm,
+           <span class="st">"processing_step"</span>: <span class="st">"rag_complete"</span> }</pre>
+  </div>
+
+  <!-- Node 5 -->
+  <div class="card c-triage">
+    <div class="card-t" style="color:var(--red)">⑤ agents/triage.py — triage_decision_node(state)</div>
+    <pre><span class="fn">triage_decision_node</span>(<span class="arg">state</span>):
+  llm = <span class="cl">ChatGroq</span>(<span class="arg">model</span>=<span class="st">"llama-3.3-70b-versatile"</span>, <span class="arg">temperature</span>=<span class="num">0.05</span>)
+
+  <span class="cm"># Structured output — forces LLM to return valid JSON matching Pydantic model</span>
+  structured_llm = llm.<span class="fn">with_structured_output</span>(<span class="cl">TriageDecision</span>)
+  <span class="cm"># TriageDecision fields:
+  #   priority:        "P1" | "P2" | "P3" | "P4"
+  #   confidence:      float 0.0–1.0
+  #   reasoning:       2-4 sentence clinical reasoning
+  #   risk_factors:    list[str] max 8
+  #   recommendations: list[str] max 8
+  #   is_doubtful:     bool  (True = borderline case)
+  #   primary_concern: str   (one-line chief concern)</span>
+
+  <span class="cm"># Mega-prompt: ALL prior outputs fed in together
+  # ── GROQ API CALL #5 (structured JSON output) ────────────</span>
+  decision = <span class="api">structured_llm.invoke([SystemMessage, HumanMessage(</span>
+      intake_summary + vitals_analysis + history_analysis +
+      rag_context + stm_vital_flags + stm_history_flags + lab_values_json
+  <span class="api">)])</span>   <span class="cm"># type: TriageDecision</span>
+
+  <span class="cm"># Determine if human review is needed</span>
+  requires_review = (
+      decision.priority <span class="kw">in</span> (<span class="st">"P1"</span>, <span class="st">"P2"</span>)              <span class="cm"># ← mandatory</span>
+      <span class="kw">or</span> decision.confidence &lt; <span class="num">0.70</span>                    <span class="cm"># ← low confidence</span>
+      <span class="kw">or</span> decision.is_doubtful                           <span class="cm"># ← agent flagged</span>
+  )
+
+  <span class="ret">return</span> {
+      <span class="st">"triage_priority"</span>:       decision.priority,
+      <span class="st">"confidence_score"</span>:      decision.confidence,
+      <span class="st">"triage_reasoning"</span>:      decision.reasoning,
+      <span class="st">"risk_factors"</span>:          decision.risk_factors,
+      <span class="st">"recommendations"</span>:       decision.recommendations,
+      <span class="st">"requires_human_review"</span>: requires_review,
+      <span class="st">"human_review_reason"</span>:   review_reason,
+      <span class="st">"final_priority"</span>:        decision.priority,  <span class="cm"># may be overridden by human</span>
+  }</pre>
+  </div>
+</section>
+
+<!-- 4. ROUTING -->
+<section class="sec" id="routing">
+  <div class="sec-hdr"><div class="sec-num">4</div><h2>Phase 4 — Routing Decision <span class="fref">graph/workflow.py</span></h2></div>
+  <div class="card c-route">
+    <div class="card-t">route_after_triage(state) — conditional edge function</div>
+    <pre><span class="kw">def</span> <span class="fn">route_after_triage</span>(<span class="arg">state</span>):
+    <span class="kw">if</span> state[<span class="st">"requires_human_review"</span>]:
+        <span class="ret">return</span> <span class="st">"human_review"</span>   <span class="cm"># → P1, P2, confidence&lt;0.70, or is_doubtful</span>
+    <span class="ret">return</span> <span class="st">"finalize"</span>         <span class="cm"># → P3/P4 with high confidence</span></pre>
+    <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px;background:rgba(224,92,92,.08);border:1px solid rgba(224,92,92,.2);border-radius:6px;padding:12px 16px">
+        <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px">→ HUMAN REVIEW node</div>
+        <div style="font-size:13px;color:var(--muted)">priority = <span class="badge bp1">P1</span> or <span class="badge bp2">P2</span><br>OR confidence &lt; 70%<br>OR is_doubtful = True</div>
+      </div>
+      <div style="flex:1;min-width:200px;background:rgba(76,175,147,.08);border:1px solid rgba(76,175,147,.2);border-radius:6px;padding:12px 16px">
+        <div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:6px">→ FINALIZE node directly</div>
+        <div style="font-size:13px;color:var(--muted)">priority = <span class="badge bp3">P3</span> or <span class="badge bp4">P4</span><br>AND confidence ≥ 70%<br>AND is_doubtful = False</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4b. HUMAN REVIEW -->
+<section class="sec" id="hitl">
+  <div class="sec-hdr"><div class="sec-num">4b</div><h2>Phase 4b — Human Review (P1/P2 only) <span class="fref">agents/human_review.py</span></h2></div>
+  <div class="call warn"><span class="ci">⚠️</span>
+    <div><strong>This is the interrupt point.</strong> LangGraph saves the full state to <code>MemorySaver</code>, then <code>graph.stream()</code> returns. Control goes back to <code>main.py::_handle_human_review()</code> which shows the terminal prompt and waits for keyboard input. The graph is frozen until you respond.</div>
+  </div>
+  <div class="card c-human">
+    <div class="card-t" style="color:var(--yellow)">agents/human_review.py — human_review_node(state)</div>
+    <pre><span class="fn">human_review_node</span>(<span class="arg">state</span>):
+  review_payload = {
+      <span class="st">"patient_id"</span>:        state[<span class="st">"patient_id"</span>],
+      <span class="st">"review_reason"</span>:     <span class="st">"Mandatory review for P1 priority"</span>,
+      <span class="st">"proposed_priority"</span>: state[<span class="st">"triage_priority"</span>],   <span class="cm"># "P1"</span>
+      <span class="st">"confidence_score"</span>:  state[<span class="st">"confidence_score"</span>],   <span class="cm"># 0.95</span>
+      <span class="st">"risk_factors"</span>:      state[<span class="st">"risk_factors"</span>],
+      <span class="st">"vitals_summary"</span>:    <span class="fn">_extract_critical_vitals</span>(state),
+      <span class="st">"instructions"</span>:      <span class="st">"Respond with JSON: {approved, override_priority, reviewer_notes, reviewer_id}"</span>
+  }
+
+  <span class="cm"># ⏸ PAUSE — graph checkpointed, stream() exits, main.py takes over</span>
+  human_response = <span class="hi">interrupt(review_payload)</span>
+  <span class="cm"># ▶ RESUME — main.py calls graph.stream(Command(resume=human_response))
+  #             MemorySaver restores state, execution continues here</span>
+
+  approved          = human_response[<span class="st">"approved"</span>]
+  override_priority = human_response.get(<span class="st">"override_priority"</span>)
+  final_priority    = state[<span class="st">"triage_priority"</span>] <span class="kw">if</span> approved <span class="kw">else</span> override_priority
+
+  <span class="ret">return</span> {
+      <span class="st">"human_review_completed"</span>: <span class="num">True</span>,
+      <span class="st">"human_feedback"</span>:         human_response.get(<span class="st">"reviewer_notes"</span>),
+      <span class="st">"reviewer_id"</span>:            human_response.get(<span class="st">"reviewer_id"</span>),
+      <span class="st">"final_priority"</span>:         final_priority,
+  }</pre>
+  </div>
+  <div class="card" style="background:#0a0c14;border-color:var(--yellow)">
+    <div class="card-t" style="color:var(--yellow)">What you see in the terminal during the pause</div>
+    <pre style="background:transparent;border:none;padding:0">⚠  <span class="hi">HUMAN REVIEW REQUIRED</span>
+   Mandatory review for P1 priority
+
+<span class="arg">Patient ID        :</span>  MY-001
+<span class="arg">Proposed Priority :</span>  <span class="badge bp1">P1</span>
+<span class="arg">Confidence        :</span>  95%
+<span class="arg">Primary Concern   :</span>  Suspected STEMI with cardiogenic shock
+
+<span class="arg">Critical Vitals:</span>
+  HEART_RATE     : 110
+  BLOOD_PRESSURE : 95/60
+  SPO2           : 93
+
+<span class="arg">Risk Factors:</span>  Hypertension | Type 2 diabetes | Age 55
+
+<span class="arg">Approve proposed priority? (y/n) [y]:</span>  <span class="hi">y</span>      ← your keyboard input
+<span class="arg">Clinical notes:</span>                        <span class="hi">Confirmed, activating cath lab</span>
+<span class="arg">Reviewer ID/Name:</span>                      <span class="hi">dr_yourname</span></pre>
+  </div>
+  <div class="card">
+    <div class="card-t">main.py::_handle_human_review() — the resume mechanism</div>
+    <pre><span class="fn">_handle_human_review</span>(<span class="arg">graph</span>, <span class="arg">config</span>, <span class="arg">state</span>):
+  graph_state = graph.<span class="fn">get_state</span>(<span class="arg">config</span>)    <span class="cm"># confirm graph is paused</span>
+  <span class="cm"># display interrupt payload with Rich formatting...</span>
+  <span class="cm"># collect keyboard input...</span>
+
+  human_response = {
+      <span class="st">"approved"</span>:       <span class="num">True</span>,
+      <span class="st">"reviewer_notes"</span>: <span class="st">"Confirmed, activating cath lab"</span>,
+      <span class="st">"reviewer_id"</span>:    <span class="st">"dr_yourname"</span>,
+  }
+
+  <span class="cm"># Resume: MemorySaver restores checkpoint, human_review_node() continues</span>
+  <span class="kw">for</span> chunk <span class="kw">in</span> graph.<span class="fn">stream</span>(
+      <span class="cl">Command</span>(<span class="arg">resume</span>=human_response),  <span class="cm"># ← injects reviewer decision into state</span>
+      <span class="arg">config</span>=config
+  ):
+      final = chunk   <span class="cm"># continues: human_review → finalize → END</span></pre>
+  </div>
+</section>
+
+<!-- 4a. FINALIZE -->
+<section class="sec" id="finalize">
+  <div class="sec-hdr"><div class="sec-num">4a</div><h2>Phase 4a — Finalize + LTM Write <span class="fref">graph/workflow.py → memory/ltm.py</span></h2></div>
+  <div class="card c-final">
+    <div class="card-t" style="color:var(--green)">workflow.py::finalize_node(state)</div>
+    <pre><span class="fn">finalize_node</span>(<span class="arg">state</span>):
+  final_priority = state[<span class="st">"final_priority"</span>]  <span class="cm"># AI decision, or human override</span>
+  session_id     = stm[<span class="st">"session_id"</span>]        <span class="cm"># "MY-001_20260608_abc12345"</span>
+
+  <span class="cm"># ── LTM WRITE: persist this visit to ChromaDB ────────────</span>
+  <span class="db">store_patient_visit</span>(              <span class="cm"># memory/ltm.py</span>
+      patient_id=<span class="st">"MY-001"</span>, symptoms=symptoms,
+      patient_history=patient_history, lab_values=lab_values,
+      triage_priority=final_priority, triage_reasoning=reasoning,
+      recommendations=recommendations, session_id=session_id,
+  )
+  <span class="cm"># Inside store_patient_visit():
+  #   Build doc_text  → full text summary of this visit
+  #   embeddings.embed_query(doc_text)  → 384-dim vector
+  #   collection.add(                   ← "patient_history" ChromaDB collection
+  #       ids       = [session_id],
+  #       embeddings= [vector],
+  #       documents = [doc_text],
+  #       metadatas = [{patient_id, triage_priority, visit_date, session_id}]
+  #   )
+  # ↑ On the NEXT visit for this patient,
+  #   history_node() will retrieve this record from ChromaDB (LTM READ)</span>
+
+  <span class="ret">return</span> { <span class="st">"final_priority"</span>: final_priority, <span class="st">"processing_step"</span>: <span class="st">"finalized"</span> }
+  <span class="cm"># → END</span></pre>
+  </div>
+</section>
+
+<!-- 5. OUTPUT -->
+<section class="sec" id="output">
+  <div class="sec-hdr"><div class="sec-num">5</div><h2>Phase 5 — Terminal Output <span class="fref">main.py::_print_triage_result()</span></h2></div>
+  <div class="card" style="background:#0a0c14;border-color:var(--p2)">
+    <div class="card-t" style="color:var(--p2)">Example output — P2 patient</div>
+    <pre style="background:transparent;border:none;padding:0">╭──────────────────────────────────────────╮
+│            <span class="hi">TRIAGE RESULT</span>                │
+│                                          │
+│  <span class="badge bp2">◉  P2 — EMERGENT &lt;15 minutes</span>          │
+│  Confidence: 87%  |  ✓ Human Reviewed   │
+╰──────────────────────────────────────────╯
+
+<span class="hi">Clinical Reasoning:</span>
+  Patient presents with classic STEMI presentation: chest pain
+  with radiation, diaphoresis, and hypotension. Elevated troponin
+  confirms myocardial injury. Cardiogenic shock features present.
+
+<span class="hi">Risk Factors:</span>
+  • Hypertension          • Type 2 diabetes
+  • Age 55 years          • Elevated troponin
+
+<span class="hi">Immediate Recommendations:</span>
+  1. Activate cath lab — door-to-balloon &lt;90 minutes
+  2. Aspirin 300mg stat + heparin anticoagulation
+  3. Continuous cardiac monitoring, defibrillator at bedside
+  4. IV access x2, crystalloid bolus for hypotension
+  5. Cardiology consult STAT
+
+<span class="hi">Reviewer Notes:</span>  Confirmed, activating cath lab</pre>
+  </div>
+</section>
+
+<hr>
+
+<!-- SUMMARY TABLE -->
+<section class="sec" id="summary">
+  <div class="sec-hdr"><div class="sec-num">→</div><h2>Full Call Order Summary</h2></div>
+  <table>
+    <thead><tr><th>#</th><th>File</th><th>Function</th><th>External Call</th><th>Key State Written</th></tr></thead>
+    <tbody>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">0</td>
+          <td><code>ssl_patch.py</code></td><td><code>patch_ssl()</code></td>
+          <td><span class="badge bs">truststore</span></td><td>OS certs → ssl module</td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">1</td>
+          <td><code>main.py</code></td><td><code>run()</code> → <code>run_triage()</code></td>
+          <td>—</td><td>initial_state dict built</td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">2</td>
+          <td><code>graph/workflow.py</code></td><td><code>build_triage_graph()</code></td>
+          <td>—</td><td>compiled LangGraph graph</td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">3</td>
+          <td><code>agents/intake.py</code></td><td><code>intake_node()</code> + <code>init_stm()</code></td>
+          <td><span class="badge bg">Groq #1</span></td>
+          <td><code>intake_summary</code>, <code>stm</code> initialized</td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">4</td>
+          <td><code>agents/vitals.py</code></td><td><code>vitals_node()</code> + <code>_extract_vital_flags()</code></td>
+          <td><span class="badge bg">Groq #2</span></td>
+          <td><code>vitals_analysis</code>, <code>stm.vital_flags</code></td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">5</td>
+          <td><code>agents/history.py</code></td><td><code>history_node()</code></td>
+          <td><span class="badge bg">Groq #3</span> <span class="badge bc">ChromaDB READ</span></td>
+          <td><code>history_analysis</code>, <code>stm.history_flags</code></td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">6</td>
+          <td><code>agents/rag_retrieval.py</code></td><td><code>rag_retrieval_node()</code></td>
+          <td><span class="badge bg">Groq #4</span> <span class="badge bc">ChromaDB SEARCH</span></td>
+          <td><code>rag_context</code>, <code>stm.rag_contexts</code></td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">7</td>
+          <td><code>agents/triage.py</code></td><td><code>triage_decision_node()</code></td>
+          <td><span class="badge bg">Groq #5 structured</span></td>
+          <td><code>triage_priority</code>, <code>confidence_score</code>, <code>risk_factors</code>, <code>requires_human_review</code></td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">8</td>
+          <td><code>graph/workflow.py</code></td><td><code>route_after_triage()</code></td>
+          <td>—</td><td>routes to human_review or finalize</td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">9*</td>
+          <td><code>agents/human_review.py</code></td><td><code>human_review_node()</code> + <code>interrupt()</code></td>
+          <td>⌨ keyboard input</td>
+          <td><code>human_review_completed</code>, <code>final_priority</code>, <code>reviewer_id</code></td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">10</td>
+          <td><code>graph/workflow.py</code></td><td><code>finalize_node()</code></td>
+          <td><span class="badge bc">ChromaDB WRITE</span></td>
+          <td><code>final_priority</code>, <code>processing_step="finalized"</code></td></tr>
+      <tr><td style="color:var(--muted);font-family:var(--mono)">11</td>
+          <td><code>main.py</code></td><td><code>_print_triage_result()</code></td>
+          <td>—</td><td>Rich panel output to terminal</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:10px;font-size:13px;color:var(--muted)">* Step 9 only runs for P1/P2, or when confidence &lt; 70%, or <code>is_doubtful=True</code>.</p>
+</section>
+
+<!-- STATE FLOW TABLE -->
+<section class="sec" id="stateflow">
+  <div class="sec-hdr"><div class="sec-num">→</div><h2>State: What Each Agent Reads &amp; Writes</h2></div>
+  <div class="call tip"><span class="ci">💡</span>
+    <div><code>TriageState</code> in <code>state.py</code> is the single shared data structure. Each agent reads what it needs and returns a dict of only the keys it's updating. LangGraph merges those dicts back into the running state automatically.</div>
+  </div>
+  <table>
+    <thead><tr><th>Agent</th><th>Reads from state</th><th>Writes to state</th></tr></thead>
+    <tbody>
+      <tr><td style="color:#82aaff;font-weight:600">intake_node</td>
+          <td><code>patient_id</code>, <code>symptoms</code>, <code>patient_history</code>, <code>lab_values</code></td>
+          <td><code>intake_summary</code>, <code>stm</code> (new)</td></tr>
+      <tr><td style="color:#f5a623;font-weight:600">vitals_node</td>
+          <td><code>lab_values</code>, <code>intake_summary</code>, <code>stm</code></td>
+          <td><code>vitals_analysis</code>, <code>stm.vital_flags</code></td></tr>
+      <tr><td style="color:#c792ea;font-weight:600">history_node</td>
+          <td><code>patient_id</code>, <code>patient_history</code>, <code>symptoms</code>, <code>intake_summary</code>, <code>stm</code></td>
+          <td><code>history_analysis</code>, <code>stm.history_flags</code></td></tr>
+      <tr><td style="color:var(--chroma);font-weight:600">rag_retrieval_node</td>
+          <td><code>symptoms</code>, <code>vitals_analysis</code>, <code>history_analysis</code>, <code>lab_values</code>, <code>stm.vital_flags</code></td>
+          <td><code>rag_context</code>, <code>stm.rag_contexts</code></td></tr>
+      <tr><td style="color:var(--red);font-weight:600">triage_decision_node</td>
+          <td><code>intake_summary</code>, <code>vitals_analysis</code>, <code>history_analysis</code>, <code>rag_context</code>, <code>lab_values</code>, <code>stm</code></td>
+          <td><code>triage_priority</code>, <code>confidence_score</code>, <code>triage_reasoning</code>, <code>risk_factors</code>, <code>recommendations</code>, <code>requires_human_review</code>, <code>final_priority</code></td></tr>
+      <tr><td style="color:var(--yellow);font-weight:600">human_review_node</td>
+          <td><code>triage_priority</code>, <code>confidence_score</code>, <code>risk_factors</code>, <code>lab_values</code>, <code>stm</code></td>
+          <td><code>human_review_completed</code>, <code>human_feedback</code>, <code>reviewer_id</code>, <code>final_priority</code></td></tr>
+      <tr><td style="color:var(--green);font-weight:600">finalize_node</td>
+          <td><code>patient_id</code>, <code>symptoms</code>, <code>patient_history</code>, <code>lab_values</code>, <code>final_priority</code>, <code>triage_reasoning</code>, <code>recommendations</code>, <code>stm.session_id</code></td>
+          <td><code>final_priority</code>, <code>processing_step="finalized"</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer>
+  <p>AI Hospital Triage System &nbsp;·&nbsp; Multi-Agent RAG &nbsp;·&nbsp; LangGraph + ChromaDB + Groq</p>
+  <p style="margin-top:6px;color:var(--border)">Reference document — open alongside your editor for side-by-side code study</p>
+</footer>
+
+</div>
+</body>
+</html>
