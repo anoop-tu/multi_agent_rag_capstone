@@ -6,8 +6,13 @@ contains the corporate root CA) into Python's ssl module.
 This is the proper fix — it keeps SSL verification enabled but trusts the
 system's certificates instead of only certifi's bundle.
 """
+import os
 import ssl
 import warnings
+
+# Use cached HuggingFace models — avoids slow network checks on corporate proxies
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 
 def patch_ssl() -> None:

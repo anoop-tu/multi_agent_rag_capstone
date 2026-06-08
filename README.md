@@ -82,8 +82,10 @@ uv sync          # Creates .venv and installs all dependencies
 
 ### 4. Configure API key
 ```bash
-cp .env.example .env
-# Edit .env and set your GROQ_API_KEY
+# Copy the example and fill in your Groq API key
+# (or edit .env directly if it already exists)
+cp .env.example .env   # Windows: copy .env.example .env
+# Set GROQ_API_KEY=<your_key>
 ```
 
 Get your free API key at: https://console.groq.com/
@@ -92,8 +94,14 @@ Get your free API key at: https://console.groq.com/
 ```bash
 uv run triage init-kb
 ```
-This loads and chunks the medical knowledge markdown files into ChromaDB.
-> **Note**: First run downloads the `all-MiniLM-L6-v2` embedding model (~90MB) from HuggingFace.
+This loads the 4 medical knowledge markdown files, splits them into 512-token chunks, embeds them with `all-MiniLM-L6-v2`, and stores the vectors in ChromaDB.
+
+> **Note — embedding model download**: The first call downloads `all-MiniLM-L6-v2` (~90 MB) from HuggingFace.
+> Subsequent runs use the local cache (controlled by `HF_HUB_OFFLINE=1` in `.env`).
+>
+> **Note — corporate/proxy networks**: The system uses [`truststore`](https://github.com/sethmlarson/truststore) to inject the OS native certificate store into Python SSL. This handles corporate proxies with SSL inspection automatically — no manual cert configuration needed.
+>
+> **Note — Groq model versions**: The system uses `llama-3.3-70b-versatile` (primary) and `llama-3.1-8b-instant` (fast RAG synthesis). Decommissioned models (e.g. `llama3-8b-8192`) will cause a `BadRequestError` — check [Groq deprecations](https://console.groq.com/docs/deprecations) if you see this.
 
 ## Usage
 
@@ -175,6 +183,31 @@ The clinician can:
 - **Override** with a different priority
 - Add clinical notes
 
+## `.env` Configuration Reference
+
+```bash
+# Groq API Configuration
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_FAST_MODEL=llama-3.1-8b-instant
+
+# ChromaDB
+CHROMA_PERSIST_DIR=./chroma_db
+
+# Embedding model (uses local HF cache after first download)
+EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+HF_HUB_OFFLINE=1          # use cached model, skip HF network checks
+TRANSFORMERS_OFFLINE=1
+
+# RAG
+CHUNK_SIZE=512
+CHUNK_OVERLAP=50
+RAG_TOP_K=5
+
+# Triage confidence threshold for human review
+CONFIDENCE_THRESHOLD=0.70
+```
+
 ## Patient History JSON Format
 
 ```json
@@ -210,46 +243,60 @@ The clinician can:
 
 ```
 capstone/
-├── pyproject.toml              # UV project config
-├── .env.example                # Environment variables template
+├── pyproject.toml              # UV project config + dependencies
+├── .env                        # Environment variables (not committed)
 ├── README.md
 └── src/
     └── hospital_triage/
-        ├── config.py           # Pydantic settings
+        ├── config.py           # Pydantic settings (lazy-loaded)
         ├── state.py            # TriageState TypedDict + ShortTermMemory
-        ├── main.py             # CLI entry point (Typer)
+        ├── ssl_patch.py        # truststore SSL injection for corporate proxies
+        ├── main.py             # CLI entry point (Typer + Rich)
         ├── agents/
-        │   ├── intake.py       # Intake agent
-        │   ├── vitals.py       # Vital signs analyzer
-        │   ├── history.py      # Patient history analyzer
-        │   ├── rag_retrieval.py # RAG knowledge retrieval
-        │   ├── triage.py       # Triage decision agent (structured output)
+        │   ├── intake.py       # Intake agent — normalizes patient data
+        │   ├── vitals.py       # Vital signs analyzer — flags critical values
+        │   ├── history.py      # History analyzer — retrieves LTM past visits
+        │   ├── rag_retrieval.py # RAG agent — ChromaDB semantic search
+        │   ├── triage.py       # Triage decision agent (structured JSON output)
         │   └── human_review.py # Human-in-the-loop interrupt node
         ├── memory/
-        │   ├── stm.py          # Short-term memory helpers
-        │   └── ltm.py          # Long-term memory (ChromaDB)
+        │   ├── stm.py          # Short-term memory (in-state per session)
+        │   └── ltm.py          # Long-term memory (ChromaDB patient history)
         ├── rag/
-        │   ├── chunker.py      # RecursiveCharacterTextSplitter
-        │   ├── knowledge_base.py # ChromaDB knowledge base init
-        │   └── retriever.py    # Semantic search retriever
+        │   ├── chunker.py      # RecursiveCharacterTextSplitter (512 tokens)
+        │   ├── knowledge_base.py # Load, chunk, embed, index to ChromaDB
+        │   └── retriever.py    # Cosine similarity search over knowledge base
         ├── graph/
-        │   └── workflow.py     # LangGraph StateGraph definition
+        │   └── workflow.py     # LangGraph StateGraph + routing + finalize node
         └── data/
             └── medical_knowledge/
-                ├── esi_protocols.md
-                ├── vital_signs_reference.md
-                ├── emergency_conditions.md
-                └── triage_guidelines.md
+                ├── esi_protocols.md         # ESI triage levels 1–5 with criteria
+                ├── vital_signs_reference.md # Critical vital sign thresholds
+                ├── emergency_conditions.md  # Common emergency presentations
+                └── triage_guidelines.md     # MEWS, qSOFA, decision framework
 ```
+
+## Troubleshooting
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `groq.BadRequestError: model_decommissioned` | Groq retired `llama3-8b-8192` | Set `GROQ_FAST_MODEL=llama-3.1-8b-instant` in `.env` |
+| `SSL: CERTIFICATE_VERIFY_FAILED` | Corporate proxy SSL inspection | Handled automatically by `truststore` — ensure it's installed (`uv sync`) |
+| Embedding hangs / timeout on HuggingFace | Corporate proxy blocking HF Hub | Set `HF_HUB_OFFLINE=1` in `.env` (model must be downloaded once first) |
+| `ValidationError: groq_api_key missing` | No `.env` file or missing key | Create `.env` with `GROQ_API_KEY=your_key` |
+| `FileNotFoundError` on `init-kb` | Knowledge base markdown files missing | Ensure `src/hospital_triage/data/medical_knowledge/*.md` are present |
+| ChromaDB collection empty | `init-kb` never run | Run `uv run triage init-kb` once before triage |
 
 ## Tech Stack
 
 | Component | Technology |
 |-----------|-----------|
-| LLM | Groq API (llama-3.3-70b-versatile) |
-| Agent Framework | LangGraph (StateGraph) |
+| LLM (primary) | Groq API — `llama-3.3-70b-versatile` |
+| LLM (fast/RAG) | Groq API — `llama-3.1-8b-instant` |
+| Agent Framework | LangGraph (StateGraph + MemorySaver) |
 | LLM Orchestration | LangChain |
-| Vector Database | ChromaDB |
-| Embeddings | sentence-transformers/all-MiniLM-L6-v2 |
+| Vector Database | ChromaDB (persistent) |
+| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` |
 | Package Manager | uv |
 | CLI | Typer + Rich |
+| SSL (corporate proxy) | `truststore` — injects OS native cert store |

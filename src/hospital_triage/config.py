@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     # Groq LLM
     groq_api_key: str = Field(default="", env="GROQ_API_KEY")
     groq_model: str = Field(default="llama-3.3-70b-versatile", env="GROQ_MODEL")
-    groq_fast_model: str = Field(default="llama3-8b-8192", env="GROQ_FAST_MODEL")
+    groq_fast_model: str = Field(default="llama-3.1-8b-instant", env="GROQ_FAST_MODEL")
 
     # ChromaDB
     chroma_persist_dir: str = Field(default="./chroma_db", env="CHROMA_PERSIST_DIR")
@@ -30,6 +30,10 @@ class Settings(BaseSettings):
 
     # Triage thresholds
     confidence_threshold: float = Field(default=0.70, env="CONFIDENCE_THRESHOLD")
+
+    # HuggingFace offline mode (use local cache, skip network checks)
+    hf_hub_offline: str = Field(default="1", env="HF_HUB_OFFLINE")
+    transformers_offline: str = Field(default="1", env="TRANSFORMERS_OFFLINE")
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
