@@ -215,7 +215,7 @@ def run_triage(
 
 
 @app.command()
-def triage(
+def run(
     patient_id: str = typer.Option(..., "--patient-id", "-p", help="Patient ID"),
     symptoms_file: Optional[str] = typer.Option(
         None, "--symptoms-file", "-s", help="Path to symptoms text file"
