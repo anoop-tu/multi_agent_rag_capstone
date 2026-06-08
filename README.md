@@ -103,6 +103,131 @@ This loads the 4 medical knowledge markdown files, splits them into 512-token ch
 >
 > **Note — Groq model versions**: The system uses `llama-3.3-70b-versatile` (primary) and `llama-3.1-8b-instant` (fast RAG synthesis). Decommissioned models (e.g. `llama3-8b-8192`) will cause a `BadRequestError` — check [Groq deprecations](https://console.groq.com/docs/deprecations) if you see this.
 
+## Testing the Application
+
+### Step 1 — Open a terminal and navigate to the project
+
+```bash
+cd "c:\Users\194648\Desktop\Agentic AI training\capstone"
+```
+
+### Step 2 — Initialize the knowledge base (once only)
+
+```bash
+uv run triage init-kb
+```
+
+Expected output:
+```
+✓ Knowledge base ready: 93 chunks in ChromaDB
+```
+
+> Only needed on first run or after deleting `chroma_db/`.
+
+---
+
+### Step 3 — Run the built-in demo (easiest way)
+
+Runs 3 pre-built sample patients — P1, P2, and P3:
+
+```bash
+uv run python examples/run_triage.py
+```
+
+Run a specific patient only (0-indexed):
+
+```bash
+uv run python examples/run_triage.py 2   # P3 wrist injury — fastest, no interrupts
+uv run python examples/run_triage.py 1   # P2 STEMI — triggers human review
+uv run python examples/run_triage.py 0   # P1 cardiac arrest — triggers human review
+```
+
+---
+
+### Step 4 — Responding to the Human Review prompt (P1 / P2)
+
+For P1 and P2 cases the system **pauses** and asks you to review:
+
+```
+⚠  HUMAN REVIEW REQUIRED
+   Mandatory review for P1 priority
+
+Patient ID:        PT-001
+Proposed Priority: P1
+Confidence:        95%
+...
+
+Approve proposed priority? (y/n) [y]:   ← press Enter to approve, or type n to override
+Clinical notes:                          ← optional, press Enter to skip
+Reviewer ID/Name: dr_yourname           ← type your name
+```
+
+- Press **Enter** (or type `y`) to approve the AI decision
+- Type `n` to override and enter a different priority (P1/P2/P3/P4)
+
+---
+
+### Step 5 — Test with your own patient via CLI
+
+Create two small JSON files:
+
+**`test_history.json`**
+```json
+{
+  "age": 55,
+  "sex": "Male",
+  "conditions": ["hypertension", "type_2_diabetes"],
+  "medications": ["lisinopril 10mg", "metformin 500mg"],
+  "allergies": ["penicillin"]
+}
+```
+
+**`test_labs.json`**
+```json
+{
+  "heart_rate": 110,
+  "blood_pressure": "95/60",
+  "spo2": 93,
+  "respiratory_rate": 24,
+  "temperature": 37.1,
+  "gcs": 15
+}
+```
+
+Then run:
+
+```bash
+uv run triage run \
+  --patient-id "MY-001" \
+  --symptoms "55yo male, sudden severe chest pain, sweating, jaw pain, feeling of doom" \
+  --history-file test_history.json \
+  --labs-file test_labs.json \
+  --verbose
+```
+
+The `--verbose` flag shows each agent step as it runs.
+
+---
+
+### Step 6 — CLI help
+
+```bash
+uv run triage --help          # list all commands
+uv run triage run --help      # options for the run command
+uv run triage init-kb --help  # options for knowledge base init
+```
+
+---
+
+### What to expect by priority
+
+| Priority assigned | Human review triggered? | Typical wait for response |
+|---|---|---|
+| **P1** | ✅ Always — mandatory | ~20–30 sec (5 LLM calls) |
+| **P2** | ✅ Always — mandatory | ~20–30 sec |
+| **P3** | ❌ Only if confidence < 70% | ~20–30 sec |
+| **P4** | ❌ Only if confidence < 70% | ~20–30 sec |
+
 ## Usage
 
 ### Run the demo (3 sample patients: P1/P2/P3)
@@ -119,7 +244,7 @@ uv run python examples/run_triage.py 2   # P3/P4 minor injury
 
 ### CLI for custom patients
 ```bash
-uv run triage triage \
+uv run triage run \
   --patient-id "PT-100" \
   --symptoms "Patient presents with severe chest pain radiating to left arm, diaphoresis" \
   --history-file patient_history.json \
